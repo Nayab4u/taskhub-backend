@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: taskhub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-taskhub}
+      POSTGRES_USER: ${DB_USER:-taskhub}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-taskhub} -d ${DB_NAME:-taskhub}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - taskhub-private
+
+  api:
+    build: .
+    container_name: taskhub-api
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-taskhub}
+      DB_USER: ${DB_USER:-taskhub}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - taskhub-private
+
+volumes:
+  postgres_data:
+
+networks:
+  taskhub-private:
+    driver: bridge
