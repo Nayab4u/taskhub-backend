@@ -83,15 +83,22 @@ app.post('/api/tasks', async (req, res) => {
 app.patch('/api/tasks/:id', async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isInteger(id) || id < 1) return res.status(400).json({ error: 'Invalid task id' });
-  if (typeof req.body?.completed !== 'boolean') {
-    return res.status(400).json({ error: 'completed must be true or false' });
+  const hasCompleted = typeof req.body?.completed === 'boolean';
+  const hasTitle = typeof req.body?.title === 'string' && req.body.title.trim().length > 0;
+  if (!hasCompleted && !hasTitle) {
+    return res.status(400).json({ error: 'Provide a non-empty title or completed true/false' });
   }
 
   try {
-    const result = await pool.query(
-      'UPDATE tasks SET completed = $1 WHERE id = $2 RETURNING id, title, completed, created_at',
-      [req.body.completed, id]
-    );
+    const result = hasTitle
+      ? await pool.query(
+          'UPDATE tasks SET title = $1 WHERE id = $2 RETURNING id, title, completed, created_at',
+          [req.body.title.trim(), id]
+        )
+      : await pool.query(
+          'UPDATE tasks SET completed = $1 WHERE id = $2 RETURNING id, title, completed, created_at',
+          [req.body.completed, id]
+        );
     if (!result.rowCount) return res.status(404).json({ error: 'Task not found' });
     res.json({ task: result.rows[0], hostname: os.hostname() });
   } catch (error) {
